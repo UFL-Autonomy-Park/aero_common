@@ -17,6 +17,7 @@
 import math
 import os
 
+from apark_safety import system_stats
 from apark_safety.system_stats import (cpu_percent, find_jetson_gpu_load, read_cpu_mhz,
                                        read_cpu_times, read_jetson_gpu_percent,
                                        read_max_temperature, read_memory, SystemStatsSampler)
@@ -58,6 +59,24 @@ def test_hottest_zone_and_unreadable_zones_skipped(tmp_path):
     write(os.path.join(root, 'thermal_zone2', 'type'), 'broken\n')
     assert read_max_temperature(root) == (61.0, 'gpu-thermal')
     assert math.isnan(read_max_temperature(str(tmp_path / 'none'))[0])
+
+
+def test_zone_returning_no_data_skipped(tmp_path, monkeypatch):
+    # A Jetson zone whose read returns nothing: Python raises TypeError
+    root = str(tmp_path)
+    write(os.path.join(root, 'thermal_zone0', 'temp'), '45500\n')
+    write(os.path.join(root, 'thermal_zone0', 'type'), 'cpu-thermal\n')
+    write(os.path.join(root, 'thermal_zone1', 'temp'), '61000\n')
+    write(os.path.join(root, 'thermal_zone1', 'type'), 'tj-thermal\n')
+    real_open = open
+
+    def flaky_open(path, *args, **kwargs):
+        if path.endswith(os.path.join('thermal_zone1', 'temp')):
+            raise TypeError("can't concat NoneType to bytes")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(system_stats, 'open', flaky_open, raising=False)
+    assert read_max_temperature(root) == (45.5, 'cpu-thermal')
 
 
 def test_cpu_clocks_min_max(tmp_path):

@@ -81,8 +81,10 @@ def read_max_temperature(thermal_root: str = '/sys/class/thermal') -> Tuple[floa
                 temp_c = int(f.read().strip()) / 1000.0
             with open(os.path.join(zone, 'type')) as f:
                 kind = f.read().strip()
-        except (OSError, ValueError):
-            continue  # some zones refuse reads when their sensor is off
+        except (OSError, ValueError, TypeError):
+            # Some zones refuse reads when their sensor is off; on Jetsons some
+            # return no data at all, which Python raises as a TypeError
+            continue
         if math.isnan(best) or temp_c > best:
             best, best_zone = temp_c, kind
     return best, best_zone
