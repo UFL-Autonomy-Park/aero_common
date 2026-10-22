@@ -2,8 +2,10 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch_ros.actions import Node
-from launch.actions import IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import AnyLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
 
 def generate_launch_description():
     # Get MAVROS XML launch file (even if it lacks .xml extension)
@@ -13,6 +15,11 @@ def generate_launch_description():
     NAMESPACE = 'homebrew_sim_0'
     
     return LaunchDescription([
+        # teleop:=false for an apark_rise_controller run: px4_teleop streams
+        # velocity setpoints all the time, which PX4 would mix with the
+        # controller's (its single_commander check refuses to fly)
+        DeclareLaunchArgument('teleop', default_value='true', choices=['true', 'false'],
+                              description='Start joy and px4_teleop'),
         # Include MAVROS launch file
         IncludeLaunchDescription(
             AnyLaunchDescriptionSource(mavros_launch),
@@ -36,6 +43,8 @@ def generate_launch_description():
             namespace=NAMESPACE,
             parameters=[os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates.yaml'),
                         os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'button_config.yaml'),
+                        # Gazebo SITL: PX4's frame is already park-aligned (px4_telemetry README)
+                        {'sim_mode': True},
             ],
             output='screen'
         ),
@@ -45,7 +54,8 @@ def generate_launch_description():
             name='joy_node',
             namespace=NAMESPACE,
             parameters=[os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'joy_config.yaml')],
-            output='screen'
+            output='screen',
+            condition=IfCondition(LaunchConfiguration('teleop')),
         ),
         Node(
             package='px4_teleop',
@@ -55,11 +65,10 @@ def generate_launch_description():
             parameters=[
                 os.path.join(get_package_share_directory('px4_teleop'), 'param', 'teleop_config.yaml'),
                 os.path.join(get_package_share_directory('px4_safety_lib'), 'param', 'safety_config.yaml'),
-                os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates.yaml'),
                 os.path.join(get_package_share_directory('px4_teleop'), 'param', 'sim_obstacles.yaml'),
                 os.path.join(get_package_share_directory('px4_teleop'), 'param', 'button_config.yaml'),
-                {'sim_mode': True},
             ],
             output='screen',
+            condition=IfCondition(LaunchConfiguration('teleop')),
         )
     ])
