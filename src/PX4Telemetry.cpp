@@ -7,7 +7,7 @@ using std::placeholders::_1;
 using std::placeholders::_2;
 using namespace std::chrono_literals;
 
-PX4Telemetry::PX4Telemetry() : Node("px4_telemetry_node"), landing_requested_(false), alt_init_(false), lpos_init_(false), gpos_init_(false) {
+PX4Telemetry::PX4Telemetry() : Node("px4_telemetry_node"), altitude_stamp_(0, 0, RCL_ROS_TIME), landing_requested_(false), alt_init_(false), lpos_init_(false), gpos_init_(false), relay_blocked_(false) {
     RCLCPP_INFO(this->get_logger(), "Initializing PX4 Telemetry Node");
     
     //Get my namespace (remove the slash with substr)
@@ -48,13 +48,26 @@ PX4Telemetry::PX4Telemetry() : Node("px4_telemetry_node"), landing_requested_(fa
 
     RCLCPP_INFO(this->get_logger(), "Loaded joy parameters:\nArm: %d, Disarm: %d, Control: %d", buttons_.arm.button, buttons_.disarm.button, buttons_.control.button);
 
-    //Get simulation mode parameter
+    //Gazebo SITL's frame difference: PX4 in Gazebo ignores the world's
+    //heading_deg, so its local ENU frame is already park-aligned, and
+    //velocities and commands pass between it and the park frame unrotated.
+    //On hardware they are rotated by origin_r. This node is the only place
+    //that conversion happens: px4_teleop and apark_rise_controller command
+    //in the park frame through the setpoint relay below
     this->declare_parameter("sim_mode", false);
     this->get_parameter("sim_mode", sim_mode_);
     if (sim_mode_) {
-        RCLCPP_WARN(this->get_logger(), "Simulation mode enabled.");
+        RCLCPP_WARN(this->get_logger(), "Simulation mode enabled: velocities and commands passed through unrotated (Gazebo SITL only).");
     }
-    else RCLCPP_WARN(this->get_logger(), "Using local altitude for physical drone. Sim Mode Disabled.");
+
+    //Relay park-frame setpoints to MAVROS. False only for a second, view-only
+    //copy of this node (minimal_startup_air's watch_all), which must never
+    //command the vehicle
+    this->declare_parameter("relay_setpoints", true);
+    this->get_parameter("relay_setpoints", relay_setpoints_);
+    if (!relay_setpoints_) {
+        RCLCPP_WARN(this->get_logger(), "relay_setpoints is false: not relaying setpoints to MAVROS (view only).");
+    }
 
     //Convert park transform to quaternion
     q_utm_to_apark_.setRPY(0, 0, origin_r_);
@@ -73,6 +86,9 @@ PX4Telemetry::PX4Telemetry() : Node("px4_telemetry_node"), landing_requested_(fa
     //Autonomy park pose publisher
     apark_pose_publisher_ = this->create_publisher<geometry_msgs::msg::PoseStamped>("autonomy_park/pose", 1);
     apark_pose_.header.frame_id = "autonomy_park";
+
+    //Autonomy park velocity publisher (local_position/velocity_local rotated into the park frame)
+    apark_twist_publisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("autonomy_park/twist", 1);
 
     //Global position origin publisher
     gp_origin_publisher_ = this->create_publisher<geographic_msgs::msg::GeoPointStamped>("mavros/global_position/set_gp_origin", 1);
@@ -127,6 +143,36 @@ PX4Telemetry::PX4Telemetry() : Node("px4_telemetry_node"), landing_requested_(fa
     altitude_sub_ = this->create_subscription<mavros_msgs::msg::Altitude>("mavros/altitude", sub_qos, std::bind(&PX4Telemetry::altitude_callback, this, _1));
     global_lpos_sub_ = this->create_subscription<nav_msgs::msg::Odometry>("mavros/global_position/local", sub_qos, std::bind(&PX4Telemetry::global_lpos_callback, this, _1));
     global_gpos_sub_ = this->create_subscription<sensor_msgs::msg::NavSatFix>("mavros/global_position/global", sub_qos, std::bind(&PX4Telemetry::global_gpos_callback, this, _1));
+    velocity_sub_ = this->create_subscription<geometry_msgs::msg::TwistStamped>("mavros/local_position/velocity_local", sub_qos, std::bind(&PX4Telemetry::velocity_callback, this, _1));
+
+    //Setpoint relay. Each command is rotated and republished as soon as it
+    //arrives, with its stamp kept, and nothing is sent on a timer: when a
+    //commander stops publishing, the setpoints to PX4 stop too, so PX4's
+    //offboard-loss failsafe and the commanders' hands-off logic still see it.
+    //Best-effort subscriptions accept reliable and best-effort publishers
+    if (relay_setpoints_) {
+        cmd_vel_publisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("mavros/setpoint_velocity/cmd_vel", 10);
+        setpoint_raw_publisher_ = this->create_publisher<mavros_msgs::msg::PositionTarget>("mavros/setpoint_raw/local", rclcpp::SensorDataQoS());
+        park_cmd_vel_sub_ = this->create_subscription<geometry_msgs::msg::TwistStamped>("autonomy_park/setpoint_velocity/cmd_vel", rclcpp::SensorDataQoS(), std::bind(&PX4Telemetry::park_cmd_vel_callback, this, _1));
+        park_setpoint_raw_sub_ = this->create_subscription<mavros_msgs::msg::PositionTarget>("autonomy_park/setpoint_raw/local", rclcpp::SensorDataQoS(), std::bind(&PX4Telemetry::park_setpoint_raw_callback, this, _1));
+
+        //Only one relay per vehicle: a second px4_telemetry (e.g. one on the
+        //Jetson and one on the lab PC) would send every command twice. Watch
+        //the actual traffic on the MAVROS setpoint topics rather than count
+        //publishers in the ROS graph, which a discovery-server client may not
+        //fully see. Anything there not from this node's relay (a second relay,
+        //or a node still publishing to MAVROS directly) stops this relay for
+        //the rest of the session; the other copy stops the same way. With the
+        //setpoints gone, PX4's offboard-loss failsafe takes over
+        cmd_vel_watch_sub_ = this->create_subscription<geometry_msgs::msg::TwistStamped>("mavros/setpoint_velocity/cmd_vel", rclcpp::SensorDataQoS(),
+            [this](const geometry_msgs::msg::TwistStamped::SharedPtr, const rclcpp::MessageInfo &info) {
+                check_setpoint_source(info, *cmd_vel_publisher_, "mavros/setpoint_velocity/cmd_vel");
+            });
+        setpoint_raw_watch_sub_ = this->create_subscription<mavros_msgs::msg::PositionTarget>("mavros/setpoint_raw/local", rclcpp::SensorDataQoS(),
+            [this](const mavros_msgs::msg::PositionTarget::SharedPtr, const rclcpp::MessageInfo &info) {
+                check_setpoint_source(info, *setpoint_raw_publisher_, "mavros/setpoint_raw/local");
+            });
+    }
 
     loiter_str_ = std::string("AUTO.LOITER");
     offboard_str_ = std::string("OFFBOARD");
@@ -299,12 +345,10 @@ void PX4Telemetry::battery_callback(const sensor_msgs::msg::BatteryState::Shared
 
 //Get local altitude from altitude topic
 void PX4Telemetry::altitude_callback(const mavros_msgs::msg::Altitude::SharedPtr msg) {
-    //Gazebo sim uses monotonic altitude, physical drone uses local tied to bottom_clearance via lidar
-    if (sim_mode_) {
-        apark_pose_.pose.position.z = msg->monotonic;
-    } else {
-        apark_pose_.pose.position.z = msg->local;
-    }
+    //PX4's EKF local altitude (-z of its local position, relative to the local
+    //origin), the same in Gazebo SITL and on hardware
+    apark_pose_.pose.position.z = msg->local;
+    altitude_stamp_ = rclcpp::Time(msg->header.stamp, RCL_ROS_TIME);
     
     altitude_amsl_ = msg->amsl;
 
@@ -327,8 +371,15 @@ void PX4Telemetry::global_lpos_callback(const nav_msgs::msg::Odometry::SharedPtr
 //Get LL from GPS pos
 void PX4Telemetry::global_gpos_callback(const sensor_msgs::msg::NavSatFix::SharedPtr msg) {
     //Keep PX4's sample time (MAVROS-synchronized), not the arrival time, so
-    //consumers can tell how old the position is
-    const builtin_interfaces::msg::Time stamp = msg->header.stamp;
+    //consumers can tell how old the position is. x and y come from this
+    //message but z from the altitude topic (altitude_callback), so the pose
+    //is stamped with the OLDER of the two sample times: if the altitude
+    //stopped arriving while this topic kept going, z would be frozen under
+    //a fresh-looking stamp, and a consumer checking staleness (apark_rise_node)
+    //would never notice. Until the first altitude arrives the stamp is 0, so
+    //the pose reads as stale rather than as fresh with z = 0.
+    const rclcpp::Time gpos_stamp(msg->header.stamp, RCL_ROS_TIME);
+    const builtin_interfaces::msg::Time stamp = (altitude_stamp_ < gpos_stamp ? altitude_stamp_ : gpos_stamp);
 
     //Convert GPS coords to DP frame and publish seperately
     auto geo_msg = geographic_msgs::msg::GeoPoint();
@@ -370,6 +421,89 @@ void PX4Telemetry::global_gpos_callback(const sensor_msgs::msg::NavSatFix::Share
 
     //Set initialization flag
     if (!gpos_init_) gpos_init_ = true;
+}
+
+void PX4Telemetry::px4_to_park(double x, double y, double &x_out, double &y_out) const {
+    if (sim_mode_) {
+        x_out = x;
+        y_out = y;
+        return;
+    }
+    x_out = cos(origin_r_)*x - sin(origin_r_)*y;
+    y_out = sin(origin_r_)*x + cos(origin_r_)*y;
+}
+
+void PX4Telemetry::park_to_px4(double x, double y, double &x_out, double &y_out) const {
+    if (sim_mode_) {
+        x_out = x;
+        y_out = y;
+        return;
+    }
+    x_out = cos(origin_r_)*x + sin(origin_r_)*y;
+    y_out = -sin(origin_r_)*x + cos(origin_r_)*y;
+}
+
+//Rotate MAVROS's local ENU velocity into the park frame, like the pose
+void PX4Telemetry::velocity_callback(const geometry_msgs::msg::TwistStamped::SharedPtr msg) {
+    auto twist = geometry_msgs::msg::TwistStamped();
+    //Keep PX4's sample time, as for the pose
+    twist.header.stamp = msg->header.stamp;
+    twist.header.frame_id = "autonomy_park";
+    px4_to_park(msg->twist.linear.x, msg->twist.linear.y, twist.twist.linear.x, twist.twist.linear.y);
+    twist.twist.linear.z = msg->twist.linear.z;
+    px4_to_park(msg->twist.angular.x, msg->twist.angular.y, twist.twist.angular.x, twist.twist.angular.y);
+    twist.twist.angular.z = msg->twist.angular.z;
+    apark_twist_publisher_->publish(twist);
+}
+
+void PX4Telemetry::check_setpoint_source(const rclcpp::MessageInfo &info, const rclcpp::PublisherBase &own, const char *topic) {
+    const rmw_gid_t &sender = info.get_rmw_message_info().publisher_gid;
+    if (own == sender) return;
+    if (!relay_blocked_) {
+        relay_blocked_ = true;
+        RCLCPP_FATAL(this->get_logger(), "Another node publishes %s: a second px4_telemetry for this vehicle, or a node commanding MAVROS directly. Setpoint relay STOPPED for this session; run one px4_telemetry per vehicle and restart it.", topic);
+    }
+}
+
+//Park-frame velocity command (px4_teleop) to MAVROS's local ENU frame
+void PX4Telemetry::park_cmd_vel_callback(const geometry_msgs::msg::TwistStamped::SharedPtr msg) {
+    if (relay_blocked_) {
+        RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 2000, "Setpoint relay stopped: another publisher on the MAVROS setpoint topics (see above).");
+        return;
+    }
+    auto cmd = *msg;
+    park_to_px4(msg->twist.linear.x, msg->twist.linear.y, cmd.twist.linear.x, cmd.twist.linear.y);
+    park_to_px4(msg->twist.angular.x, msg->twist.angular.y, cmd.twist.angular.x, cmd.twist.angular.y);
+    cmd_vel_publisher_->publish(cmd);
+}
+
+//Park-frame setpoint_raw/local (apark_rise_controller) to MAVROS's local ENU
+//frame: velocity, acceleration and yaw. Positions are refused: the park and
+//PX4 local frames also differ by an offset (PX4's local origin), which this
+//relay does not convert. So are body frames, which need no rotation
+void PX4Telemetry::park_setpoint_raw_callback(const mavros_msgs::msg::PositionTarget::SharedPtr msg) {
+    using PT = mavros_msgs::msg::PositionTarget;
+    if (relay_blocked_) {
+        RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 2000, "Setpoint relay stopped: another publisher on the MAVROS setpoint topics (see above).");
+        return;
+    }
+    const uint16_t ignore_position = PT::IGNORE_PX | PT::IGNORE_PY | PT::IGNORE_PZ;
+    if ((msg->type_mask & ignore_position) != ignore_position) {
+        RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 1000, "Dropping autonomy_park/setpoint_raw/local: position setpoints are not supported (set IGNORE_PX/PY/PZ).");
+        return;
+    }
+    if (msg->coordinate_frame != PT::FRAME_LOCAL_NED) {
+        RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 1000, "Dropping autonomy_park/setpoint_raw/local: coordinate_frame %d is not FRAME_LOCAL_NED.", msg->coordinate_frame);
+        return;
+    }
+    auto sp = *msg;
+    park_to_px4(msg->velocity.x, msg->velocity.y, sp.velocity.x, sp.velocity.y);
+    park_to_px4(msg->acceleration_or_force.x, msg->acceleration_or_force.y, sp.acceleration_or_force.x, sp.acceleration_or_force.y);
+    //Park yaw = ENU yaw + origin_r (see global_lpos_callback)
+    if (!sim_mode_ && !(msg->type_mask & PT::IGNORE_YAW)) {
+        sp.yaw = std::remainder(msg->yaw - origin_r_, 2.0*M_PI);
+    }
+    setpoint_raw_publisher_->publish(sp);
 }
 
 int PX4Telemetry::get_button(const sensor_msgs::msg::Joy::SharedPtr &joy_msg, const Button &button) {

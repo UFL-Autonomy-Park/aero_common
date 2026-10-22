@@ -1,6 +1,8 @@
 #ifndef PX4_TELEMETRY_HPP
 #define PX4_TELEMETRY_HPP
 
+#include <cmath>
+
 #include <rclcpp/rclcpp.hpp>
 
 //TF2
@@ -13,6 +15,7 @@
 //Message types
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/transform_stamped.hpp>
+#include <geometry_msgs/msg/twist_stamped.hpp>
 #include <geographic_msgs/msg/geo_point.hpp>
 #include <geographic_msgs/msg/geo_point_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
@@ -24,6 +27,7 @@
 #include <mavros_msgs/msg/altitude.hpp>
 #include <mavros_msgs/msg/state.hpp>
 #include <mavros_msgs/msg/extended_state.hpp>
+#include <mavros_msgs/msg/position_target.hpp>
 #include <mavros_msgs/srv/command_bool.hpp>
 #include <mavros_msgs/srv/command_tol.hpp>
 #include <mavros_msgs/srv/set_mode.hpp>
@@ -39,9 +43,20 @@ private:
     rclcpp::Subscription<mavros_msgs::msg::Altitude>::SharedPtr altitude_sub_;
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr global_lpos_sub_;
     rclcpp::Subscription<sensor_msgs::msg::NavSatFix>::SharedPtr global_gpos_sub_;
+    rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr velocity_sub_;
 
     rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr apark_pose_publisher_;
+    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr apark_twist_publisher_;
     rclcpp::Publisher<geographic_msgs::msg::GeoPointStamped>::SharedPtr gp_origin_publisher_;
+
+    //Setpoint relay: park-frame commands in, PX4-frame commands out to MAVROS
+    rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr park_cmd_vel_sub_;
+    rclcpp::Subscription<mavros_msgs::msg::PositionTarget>::SharedPtr park_setpoint_raw_sub_;
+    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr cmd_vel_publisher_;
+    rclcpp::Publisher<mavros_msgs::msg::PositionTarget>::SharedPtr setpoint_raw_publisher_;
+    //Watch the MAVROS setpoint topics for any publisher but this node's relay
+    rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr cmd_vel_watch_sub_;
+    rclcpp::Subscription<mavros_msgs::msg::PositionTarget>::SharedPtr setpoint_raw_watch_sub_;
 
     //Declare service clients for mode, arming and takeoff/landing
     rclcpp::Client<mavros_msgs::srv::SetMode>::SharedPtr set_mode_client_;
@@ -49,6 +64,8 @@ private:
     rclcpp::Client<mavros_msgs::srv::CommandTOL>::SharedPtr takeoff_client_, land_client_;
 
     geometry_msgs::msg::PoseStamped apark_pose_;
+    //PX4 sample time of the altitude in apark_pose_ (z); see global_gpos_callback
+    rclcpp::Time altitude_stamp_;
     std::unique_ptr<tf2_ros::TransformBroadcaster> apark_tf_broadcaster_;
     geometry_msgs::msg::TransformStamped apark_tf_;
 
@@ -114,6 +131,9 @@ private:
     bool alt_init_, lpos_init_, gpos_init_;
 
     bool sim_mode_;
+    bool relay_setpoints_;
+    //Latched once another publisher is seen on a MAVROS setpoint topic
+    bool relay_blocked_;
 
     void joy_callback(const sensor_msgs::msg::Joy::SharedPtr joy_msg);
 
@@ -123,6 +143,15 @@ private:
     void altitude_callback(const mavros_msgs::msg::Altitude::SharedPtr msg);
     void global_lpos_callback(const nav_msgs::msg::Odometry::SharedPtr msg);
     void global_gpos_callback(const sensor_msgs::msg::NavSatFix::SharedPtr msg);
+    void velocity_callback(const geometry_msgs::msg::TwistStamped::SharedPtr msg);
+    void park_cmd_vel_callback(const geometry_msgs::msg::TwistStamped::SharedPtr msg);
+    void park_setpoint_raw_callback(const mavros_msgs::msg::PositionTarget::SharedPtr msg);
+    void check_setpoint_source(const rclcpp::MessageInfo &info, const rclcpp::PublisherBase &own, const char *topic);
+
+    //Rotate a horizontal vector between the park frame and PX4's local ENU
+    //frame; identity in sim_mode (see the sim_mode parameter)
+    void park_to_px4(double x, double y, double &x_out, double &y_out) const;
+    void px4_to_park(double x, double y, double &x_out, double &y_out) const;
     
     int get_button(const sensor_msgs::msg::Joy::SharedPtr &joy_msg, const Button &button);
     void send_arming_request(bool arm);

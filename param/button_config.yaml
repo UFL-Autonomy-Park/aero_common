@@ -1,7 +1,7 @@
 /**:
   ros__parameters:
-    arm_button: 9 # XBOX:" 7
-    disarm_button: 8 # XBOX: 6
-    follow_setpoint_button: 99 # Disabled #XBOX: 10
+    # DualSense cntrollers (TODO: update README.md for this node!)
+    arm_button: 9
+    disarm_button: 8
+    follow_setpoint_button: 99 # unused
     takeoff_button: 1
-    #control_button: 0 # DEAD
