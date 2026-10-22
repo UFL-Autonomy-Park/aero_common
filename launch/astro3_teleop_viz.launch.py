@@ -47,7 +47,6 @@ def generate_launch_description():
             parameters=[
                 os.path.join(get_package_share_directory('px4_teleop'), 'param', 'teleop_config.yaml'),
                 os.path.join(get_package_share_directory('px4_teleop'), 'param', 'astro3_neighbors.yaml'),
-                os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates.yaml'),
                 os.path.join(get_package_share_directory('px4_safety_lib'), 'param', 'safety_config.yaml'),
             ],
             output='screen'

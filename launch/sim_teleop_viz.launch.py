@@ -36,6 +36,7 @@ def generate_launch_description():
             parameters=[
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates.yaml'),
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'button_config.yaml'),
+                # Gazebo SITL: PX4's frame is already park-aligned (px4_telemetry README)
                 {'sim_mode': True}
             ],
             output='screen'
@@ -48,7 +49,6 @@ def generate_launch_description():
             parameters=[
                 os.path.join(get_package_share_directory('px4_teleop'), 'param', 'teleop_config.yaml'),
                 os.path.join(get_package_share_directory('px4_safety_lib'), 'param', 'safety_config.yaml'),
-                os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates.yaml'),
                 os.path.join(get_package_share_directory('px4_teleop'), 'param', 'sim_obstacles.yaml')
             ],
             output='screen'

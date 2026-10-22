@@ -62,7 +62,7 @@ px4_teleop/
 
 | Topic | Type | Description |
 |---|---|---|
-| `/<agent>/setpoint_velocity/cmd_vel` | `geometry_msgs/TwistStamped` | Agent command velocity |
+| `/<agent>/autonomy_park/setpoint_velocity/cmd_vel` | `geometry_msgs/TwistStamped` | Agent command velocity, in the park frame. px4_telemetry rotates it into PX4's frame and relays it to `mavros/setpoint_velocity/cmd_vel`, so this node needs no park coordinates or `sim_mode` |
 | `/<agent>/prepare_experiment_response` | `swarm_interfaces/PrepareExperimentResponse` | Experiment handshake |
 | `/<agent>/initiate_takeoff_response` | `swarm_interfaces/InitiateTakeoffResponse` | Coordinated takeoff ACK |
 | `/<agent>/initiate_land_response` | `swarm_interfaces/InitiateLandResponse` | Coordinated land ACK |

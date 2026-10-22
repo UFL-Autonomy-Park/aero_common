@@ -32,25 +32,6 @@ PX4Teleop::PX4Teleop() : Node("px4_teleop_node"), pose_init_(false) {
 
     RCLCPP_INFO(this->get_logger(), "Loaded controller axis parameters:\nX: %d, Y: %d, Z: %d, Yaw: %d", axes_.x.axis, axes_.y.axis, axes_.z.axis, axes_.yaw.axis);
 
-    //Get park rotation from params (not optimal but needed because vel commands go to global ENU frame)
-    this->declare_parameter("origin_r", 0.0);
-    if (this->get_parameter("origin_r", origin_r_)) {
-        RCLCPP_INFO(this->get_logger(), "Park origin rotation set to %.4f rad.", origin_r_);
-        cos_origin_ = cos(origin_r_);
-        sin_origin_ = sin(origin_r_);
-    } else {
-        RCLCPP_ERROR(this->get_logger(), "Park origin rotation not set. Exiting.");
-        rclcpp::shutdown();
-        return;
-    }
-
-    //Get simulation mode parameter
-    this->declare_parameter("sim_mode", false);
-    this->get_parameter("sim_mode", sim_mode_);
-    if (sim_mode_) {
-        RCLCPP_WARN(this->get_logger(), "Simulation mode enabled: skipping ENU rotation of safety cmd_vel.");
-    }
-
     // initialize safety
 	try {
         px4_safety = std::make_unique<px4_safety_lib::PX4Safety>(*this);
@@ -61,9 +42,10 @@ PX4Teleop::PX4Teleop() : Node("px4_teleop_node"), pose_init_(false) {
 
     setpoint_vel_.header.frame_id = agent_id_;
 
-    //Publish setpoints at 50Hz
+    //Publish setpoints at 50Hz, in the park frame: px4_telemetry rotates them
+    //into PX4's frame and relays them to mavros/setpoint_velocity/cmd_vel
     setpoint_timer_ = this->create_wall_timer(20ms, std::bind(&PX4Teleop::publish_setpoint, this));
-    vel_publisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("mavros/setpoint_velocity/cmd_vel", 10);
+    vel_publisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("autonomy_park/setpoint_velocity/cmd_vel", 10);
     
     joy_sub_ = this->create_subscription<sensor_msgs::msg::Joy>("joy", 10, std::bind(&PX4Teleop::joy_callback, this, _1));
     pose_sub_ = this->create_subscription<geometry_msgs::msg::PoseStamped>("autonomy_park/pose", 10, std::bind(&PX4Teleop::pose_callback, this, _1));
@@ -89,13 +71,8 @@ void PX4Teleop::joy_callback(const sensor_msgs::msg::Joy::SharedPtr joy_msg) {
     //Generate safe velocity command
     geometry_msgs::msg::Twist safe_cmd_vel = px4_safety->compute_safe_cmd_vel(agent_pose_, unsafe_cmd_vel);
 
-    if (sim_mode_) {
-        setpoint_vel_.twist.linear.x = safe_cmd_vel.linear.x;
-        setpoint_vel_.twist.linear.y = safe_cmd_vel.linear.y;
-    } else {
-        setpoint_vel_.twist.linear.x = cos_origin_*safe_cmd_vel.linear.x + sin_origin_*safe_cmd_vel.linear.y;
-        setpoint_vel_.twist.linear.y = -sin_origin_*safe_cmd_vel.linear.x + cos_origin_*safe_cmd_vel.linear.y;
-    }
+    setpoint_vel_.twist.linear.x = safe_cmd_vel.linear.x;
+    setpoint_vel_.twist.linear.y = safe_cmd_vel.linear.y;
     setpoint_vel_.twist.linear.z = safe_cmd_vel.linear.z;
     setpoint_vel_.twist.angular.z = safe_cmd_vel.angular.z;
 }
