@@ -177,7 +177,7 @@ PX4Telemetry::PX4Telemetry() : Node("px4_telemetry_node"), altitude_stamp_(0, 0,
     loiter_str_ = std::string("AUTO.LOITER");
     offboard_str_ = std::string("OFFBOARD");
 
-    RCLCPP_INFO(this->get_logger(), "Astro Telemetry Initialized.");
+    RCLCPP_INFO(this->get_logger(), "PX4 Telemetry Initialized.");
 }
 
 void PX4Telemetry::joy_callback(const sensor_msgs::msg::Joy::SharedPtr joy_msg) {
