@@ -21,6 +21,26 @@ and multi-agent flight. For single-agents mavros is included in the launch file.
 you would run the multi-agent teleop launch file as well as the multi-agent mavros launch file to spin up 
 multiple instances of mavros. 
 
+### Per-vehicle launch files (lab PC)
+
+All take the vehicle's MAVROS namespace as an argument:
+
+| Launch file | Starts |
+|---|---|
+| `teleop.launch.py namespace:=homebrew08` | Park viz, RViz, px4_telemetry, joy and px4_teleop for one vehicle |
+| `rise.launch.py namespace:=homebrew08` | Park viz and RViz for an apark_rise_controller run. px4_telemetry runs on board next to the controller, so it is not started here; `telemetry:=here` starts it (only when the controller also runs on this PC) |
+| `watch_all.launch.py` | Park viz and RViz, and every real vehicle that is up (namespaces `homebrewNN`, `astroN` with a running MAVROS; not `sim` ones). Vehicles without a px4_telemetry get a viewing copy here that publishes `autonomy_park/viz_pose` and `viz_twist`, never `pose` and `twist`, so it can never feed a controller, and it never relays commands (`relay_setpoints:=false`). Vehicles that start later need a relaunch |
+
+They replace the `<vehicle>_teleop.launch.py` and `<vehicle>_rise.launch.py`
+files, which differed only in the namespace.
+
+**One px4_telemetry per vehicle.** px4_telemetry also relays the park-frame
+commands from px4_teleop and apark_rise_controller to MAVROS (px4_telemetry
+README), so don't run `teleop.launch.py` for a vehicle whose px4_telemetry
+already runs on board (homebrew_docker's `rise.experiment.yml`). If two
+copies run, both detect it and stop relaying, and PX4's offboard-loss
+failsafe takes over.
+
 ## Typical workflow
 
 ```bash
