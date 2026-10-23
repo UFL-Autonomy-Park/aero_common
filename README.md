@@ -34,6 +34,12 @@ All take the vehicle's MAVROS namespace as an argument:
 They replace the `<vehicle>_teleop.launch.py` and `<vehicle>_rise.launch.py`
 files, which differed only in the namespace.
 
+Gazebo SITL (`homebrew_sim_0`, started by the SITL repository's
+`scripts/launch_ros2_autonomy_stack.sh`): `singleagent_homebrew_teleop.launch.py`
+(MAVROS, px4_telemetry, joy, px4_teleop) for teleop flights,
+`singleagent_homebrew_rise.launch.py` (MAVROS and px4_telemetry only) for an
+apark_rise_controller run.
+
 **One px4_telemetry per vehicle.** px4_telemetry also relays the park-frame
 commands from px4_teleop and apark_rise_controller to MAVROS (px4_telemetry
 README), so don't run `teleop.launch.py` for a vehicle whose px4_telemetry
