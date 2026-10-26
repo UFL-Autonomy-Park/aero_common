@@ -1,4 +1,4 @@
-# The Autonomy Park frame, used by px4_telemetry (README: "The park frame").
+# The Autonomy Park frame, for aero_px4_interface (README, "The park frame").
 # x and y: on the WGS-84 ellipsoid's tangent plane at the park origin, with
 # +x origin_rotation_deg clockwise (seen from above) from east.
 # z: height above the ground at the park origin.
@@ -7,15 +7,15 @@
     # 29.628147 N, 82.360333 W: the coordinates the old UTM origin
     # (easting 368306.282, northing 3278355.156, zone 17R) was converted from
     # with NOAA NCAT; that UTM point converts back to them within 0.2 mm.
-    origin_lat: 29.628147
-    origin_lon: -82.360333
+    origin_lat_deg: 29.628147
+    origin_lon_deg: -82.360333
     # The old origin_r (0.6021965548550632 rad = 34.50332 deg, from UTM grid
     # east) minus the UTM zone 17 grid convergence at the origin (0.67260
     # deg, pyproj): the same park frame, now from true east. Both come from a
     # Google Earth estimate of the net's heading.
     origin_rotation_deg: 33.83072
-    # Required, and measured, not looked up: px4_telemetry refuses to start
-    # without it. The WGS-84 ellipsoidal height (as MAVROS reports it) of the
-    # ground at the park origin. Measure it with the vehicle (README:
-    # "Measuring origin_ground_height") and add it here as
-    # origin_ground_height: <meters>
+    # Required, and measured, not looked up: aero_px4_interface refuses to
+    # start without it. The WGS-84 ellipsoidal height (as MAVROS reports it)
+    # of the ground at the park origin. Measure it with the vehicle (README,
+    # "Measuring origin_ground_height_m") and add it here as
+    # origin_ground_height_m: <meters>

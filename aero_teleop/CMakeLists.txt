@@ -9,14 +9,11 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(geometry_msgs REQUIRED)
-find_package(mavros_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
-find_package(visualization_msgs REQUIRED)
-find_package(tf2 REQUIRED)
-find_package(tf2_ros REQUIRED)
-find_package(tf2_geometry_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 
 find_package(aero_barrier_functions REQUIRED)
+find_package(aero_parameters REQUIRED)
 
 add_executable(
     teleop_node
@@ -29,14 +26,13 @@ ament_target_dependencies(
     teleop_node
     rclcpp
     geometry_msgs
-    mavros_msgs
     sensor_msgs
-    visualization_msgs
-    tf2
-    tf2_ros
-    tf2_geometry_msgs
     aero_barrier_functions
+    aero_parameters
 )
+
+add_executable(joy_router_node src/joy_router.cpp)
+ament_target_dependencies(joy_router_node rclcpp sensor_msgs std_msgs aero_parameters)
 
 target_include_directories(
     teleop_node PUBLIC
@@ -45,18 +41,10 @@ target_include_directories(
 )
 
 install(
-    TARGETS teleop_node
+    TARGETS teleop_node joy_router_node
     DESTINATION lib/${PROJECT_NAME}
 )
 
-install(
-    DIRECTORY launch
-    DESTINATION share/${PROJECT_NAME}/
-)
 
-install(
-    DIRECTORY param
-    DESTINATION share/${PROJECT_NAME}/
-)
 
 ament_package()

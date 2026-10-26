@@ -2,15 +2,12 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>aero_px4_interface</name>
-  <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="william.warke@ufl.edu">autonomypark</maintainer>
-  <license>TODO: License declaration</license>
+  <version>2.0.0</version>
+  <description>Converts PX4's position and velocity (from MAVROS) into the Autonomy Park frame and relays park-frame setpoints back to MAVROS; joystick arm, takeoff and land</description>
+  <maintainer email="mgardenswartz@ufl.edu">Max Gardenswartz</maintainer>
+  <license>MPL-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
-
-  <test_depend>ament_lint_auto</test_depend>
-  <test_depend>ament_lint_common</test_depend>
 
   <depend>rclcpp</depend>
   <depend>aero_parameters</depend>

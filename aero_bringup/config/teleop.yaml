@@ -1,0 +1,7 @@
+# aero_teleop: the velocity at full stick, in the park frame.
+/**:
+  ros__parameters:
+    x_velocity_max_mps: 1.0
+    y_velocity_max_mps: 1.0
+    z_velocity_max_mps: 1.0
+    yaw_rate_max_radps: 2.0

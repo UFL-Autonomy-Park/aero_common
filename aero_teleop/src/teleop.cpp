@@ -9,36 +9,27 @@ Teleop::Teleop() : Node("teleop"), pose_init_(false) {
     //Get my namespace (remove the slash with substr)
     agent_id_ = std::string(this->get_namespace()).substr(1);
 
-    //Get controller parameters
-    this->declare_parameter("x_axis", -1);
-    this->declare_parameter("y_axis", -1);
-    this->declare_parameter("z_axis", -1);
-    this->declare_parameter("yaw_axis", -1);
+    //Parameters (aero_bringup/config). None has a default, and a parameter
+    //this node does not know stops it too (aero_parameters)
+    axes_.x.axis = aero_parameters::require<int>(*this, "x_axis");
+    axes_.y.axis = aero_parameters::require<int>(*this, "y_axis");
+    axes_.z.axis = aero_parameters::require<int>(*this, "z_axis");
+    axes_.yaw.axis = aero_parameters::require<int>(*this, "yaw_axis");
+    axes_.x.factor = aero_parameters::require<double>(*this, "x_velocity_max_mps");
+    axes_.y.factor = aero_parameters::require<double>(*this, "y_velocity_max_mps");
+    axes_.z.factor = aero_parameters::require<double>(*this, "z_velocity_max_mps");
+    axes_.yaw.factor = aero_parameters::require<double>(*this, "yaw_rate_max_radps");
 
-    this->declare_parameter("x_vel_max", 1.0);
-    this->declare_parameter("y_vel_max", 1.0);
-    this->declare_parameter("z_vel_max", 1.0);
-    this->declare_parameter("yaw_vel_max", 1.0);
+    RCLCPP_INFO(this->get_logger(), "Joystick axes: x %d, y %d, z %d, yaw %d", axes_.x.axis, axes_.y.axis, axes_.z.axis, axes_.yaw.axis);
 
-    this->get_parameter("x_axis", axes_.x.axis);
-    this->get_parameter("y_axis", axes_.y.axis);
-    this->get_parameter("z_axis", axes_.z.axis);
-    this->get_parameter("yaw_axis", axes_.yaw.axis);
-
-    this->get_parameter("x_vel_max", axes_.x.factor);
-    this->get_parameter("y_vel_max", axes_.y.factor);
-    this->get_parameter("z_vel_max", axes_.z.factor);
-    this->get_parameter("yaw_vel_max", axes_.yaw.factor);
-
-    RCLCPP_INFO(this->get_logger(), "Loaded controller axis parameters:\nX: %d, Y: %d, Z: %d, Yaw: %d", axes_.x.axis, axes_.y.axis, axes_.z.axis, axes_.yaw.axis);
-
-    // initialize safety
-	try {
+    //Barrier functions: declare their parameters on this node
+    try {
         barrier_functions_ = std::make_unique<aero_barrier_functions::BarrierFunctions>(*this);
-	} catch (const std::runtime_error &e) {
-		RCLCPP_FATAL(this->get_logger(), "%s", e.what());
-		throw;
-	}
+    } catch (const std::runtime_error &e) {
+        RCLCPP_FATAL(this->get_logger(), "%s", e.what());
+        throw;
+    }
+    aero_parameters::reject_undeclared(*this);
 
     setpoint_vel_.header.frame_id = agent_id_;
 
@@ -55,7 +46,7 @@ Teleop::Teleop() : Node("teleop"), pose_init_(false) {
 
 void Teleop::joy_callback(const sensor_msgs::msg::Joy::SharedPtr joy_msg) {
     if (!pose_init_) {
-        RCLCPP_WARN(this->get_logger(), "Ignoring joy inputs until agent pose is initialized.");
+        RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 2000, "Ignoring joy inputs until agent pose is initialized.");
         return;
     }
 
@@ -85,7 +76,6 @@ void Teleop::pose_callback(const geometry_msgs::msg::PoseStamped::SharedPtr pose
 }
 
 void Teleop::publish_setpoint() {
-    rclcpp::Time now = this->get_clock()->now();
     setpoint_vel_.header.stamp = this->get_clock()->now();
     vel_publisher_->publish(setpoint_vel_);
 }

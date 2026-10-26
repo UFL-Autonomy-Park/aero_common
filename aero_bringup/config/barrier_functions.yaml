@@ -1,0 +1,14 @@
+# aero_teleop's barrier functions (aero_barrier_functions): velocity added
+# near the enclosure's sides (fence) and near other vehicles (obstacle). The
+# obstacle vehicles come from teleop.launch.py.
+/**:
+  ros__parameters:
+    barrier_functions:
+      max_influence_mps: 1.0
+      fence_a: 0.005
+      fence_b: 2.0
+      fence_p_m: 1.0
+      obstacle_a: 0.5
+      obstacle_b: 2.0
+      obstacle_p_m: 1.0
+      enable_viz: true

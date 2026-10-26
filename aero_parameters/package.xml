@@ -4,7 +4,7 @@
   <name>aero_parameters</name>
   <version>2.0.0</version>
   <description>Strict ROS parameters for the aero nodes: no defaults, and unknown parameters refused at startup</description>
-  <maintainer email="uflautonomypark@gmail.com">UF Autonomy Park</maintainer>
+  <maintainer email="mgardenswartz@ufl.edu">Max Gardenswartz</maintainer>
   <license>MPL-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

@@ -108,10 +108,6 @@ namespace aero_barrier_functions {
 
         influence_magnitude = std::min(influence_magnitude, max_influence_);
 
-        // if (influence_magnitude > 0.0) {
-        //     std::cout << "Obstacle influence = " << std::to_string(influence_magnitude) << " @ " << std::to_string(dist) << " meters!" << std::endl;
-        // }
-
         return influence_magnitude;
     }
 
@@ -192,7 +188,6 @@ namespace aero_barrier_functions {
 
             obs_influence.x = (obs_to_agent.x/obs_to_agent_norm)*obs_influence_mag;
             obs_influence.y = (obs_to_agent.y/obs_to_agent_norm)*obs_influence_mag;
-            // obs_influence.z = (obs_to_agent.z/obs_to_agent_norm)*agent_influence_function(obs_to_agent_norm);
             obs_influence.z = 0.0;
 
             influence_vectors.push_back(obs_influence);
@@ -212,7 +207,6 @@ namespace aero_barrier_functions {
         cmd_vel_out.angular.z = cmd_vel_in.angular.z;
 
         //Return the safe velocity command to the controller
-        //RCLCPP_INFO(node().get_logger(), "CMD_VEL_SAFE: %.3f, %.3f", cmd_vel_out.linear.x, cmd_vel_out.linear.y);
         return cmd_vel_out;
     }
 
@@ -268,62 +262,39 @@ namespace aero_barrier_functions {
     }
 
     void BarrierFunctions::init_parameters() {
-        node().declare_parameter("safety.max_influence", 0.0);
-        node().declare_parameter("safety.min_x", 0.0);
-        node().declare_parameter("safety.max_x", 0.0);
-        node().declare_parameter("safety.min_y", 0.0);
-        node().declare_parameter("safety.max_y", 0.0);
-        node().declare_parameter("safety.min_z", 0.0);
-        node().declare_parameter("safety.max_z", 0.0);
-        node().declare_parameter("safety.fence_a", 0.0);
-        node().declare_parameter("safety.fence_b", 0.0);
-        node().declare_parameter("safety.fence_p", 0.0);
-        node().declare_parameter("safety.obs_a", 0.0);
-        node().declare_parameter("safety.obs_b", 0.0);
-        node().declare_parameter("safety.obs_p", 0.0);
-        node().declare_parameter("safety.enable_viz", false);
+        //No defaults (aero_parameters): the enclosure comes from
+        //aero_bringup/config/enclosure.yaml, the gains from
+        //barrier_functions.yaml, the obstacle vehicles from the launch file
+        fence_min_.x = aero_parameters::require<double>(node(), "enclosure.min_x_m");
+        fence_max_.x = aero_parameters::require<double>(node(), "enclosure.max_x_m");
+        fence_min_.y = aero_parameters::require<double>(node(), "enclosure.min_y_m");
+        fence_max_.y = aero_parameters::require<double>(node(), "enclosure.max_y_m");
+        fence_min_.z = aero_parameters::require<double>(node(), "enclosure.min_z_m");
+        fence_max_.z = aero_parameters::require<double>(node(), "enclosure.max_z_m");
+        max_influence_ = aero_parameters::require<double>(node(), "barrier_functions.max_influence_mps");
+        fence_a_ = aero_parameters::require<double>(node(), "barrier_functions.fence_a");
+        fence_b_ = aero_parameters::require<double>(node(), "barrier_functions.fence_b");
+        fence_p_ = aero_parameters::require<double>(node(), "barrier_functions.fence_p_m");
+        obs_a_ = aero_parameters::require<double>(node(), "barrier_functions.obstacle_a");
+        obs_b_ = aero_parameters::require<double>(node(), "barrier_functions.obstacle_b");
+        obs_p_ = aero_parameters::require<double>(node(), "barrier_functions.obstacle_p_m");
+        enable_viz_ = aero_parameters::require<bool>(node(), "barrier_functions.enable_viz");
+        //Comma-separated vehicle namespaces, possibly empty: a ROS parameter
+        //cannot be an empty list
+        const std::string obstacle_vehicles = aero_parameters::require<std::string>(node(), "barrier_functions.obstacle_vehicles");
 
-        if (
-            node().get_parameter("safety.max_influence", max_influence_) &&
-            node().get_parameter("safety.min_x", fence_min_.x) &&
-            node().get_parameter("safety.max_x", fence_max_.x) && 
-            node().get_parameter("safety.min_y", fence_min_.y) && 
-            node().get_parameter("safety.max_y", fence_max_.y) && 
-            node().get_parameter("safety.min_z", fence_min_.z) &&
-            node().get_parameter("safety.max_z", fence_max_.z) &&
-            node().get_parameter("safety.fence_a", fence_a_) && 
-            node().get_parameter("safety.fence_b", fence_b_) && 
-            node().get_parameter("safety.fence_p", fence_p_) && 
-            node().get_parameter("safety.obs_a", obs_a_) &&
-            node().get_parameter("safety.obs_b", obs_b_) && 
-            node().get_parameter("safety.obs_p", obs_p_) &&
-            node().get_parameter("safety.enable_viz", enable_viz_)
-        ) {
-            RCLCPP_WARN(node().get_logger(), "(BarrierFunctions) Virtual fence set to (%.4f, %.4f), (%.4f, %.4f), (%.4f, %.4f)", 
-                fence_min_.x, fence_max_.x, fence_min_.y, fence_max_.y, fence_min_.z, fence_max_.z);
-            RCLCPP_WARN(node().get_logger(), "(BarrierFunctions) Safety influence gains set to: Fence=(%.4f, %.4f, %.4f), Obstacle=(%.4f, %.4f, %.4f)", 
-                fence_a_, fence_b_, fence_p_, obs_a_, obs_b_, obs_p_);
-        } else {
-            throw std::runtime_error("(BarrierFunctions) Safety parameters not set.");
-            return; 
+        RCLCPP_WARN(node().get_logger(), "(BarrierFunctions) Virtual fence set to (%.4f, %.4f), (%.4f, %.4f), (%.4f, %.4f)",
+            fence_min_.x, fence_max_.x, fence_min_.y, fence_max_.y, fence_min_.z, fence_max_.z);
+        RCLCPP_WARN(node().get_logger(), "(BarrierFunctions) Safety influence gains set to: Fence=(%.4f, %.4f, %.4f), Obstacle=(%.4f, %.4f, %.4f)",
+            fence_a_, fence_b_, fence_p_, obs_a_, obs_b_, obs_p_);
+
+        std::stringstream stream(obstacle_vehicles);
+        std::string obstacle;
+        while (std::getline(stream, obstacle, ',')) {
+            if (obstacle.empty()) continue;
+            obstacles_.push_back(obstacle);
+            obs_poses_.poses.emplace_back();
         }
-
-        //Get list of obstacles for collision avoidance
-        std::vector<std::string> empty_vect;
-
-        node().declare_parameter("agent_ids", empty_vect);
-        if (node().get_parameter("agent_ids", obstacles_)) {
-            std::string obstacle_str;
-            for (const auto &obs : obstacles_) {
-                obs_poses_.poses.emplace_back();
-                if(!obstacle_str.empty()) obstacle_str += ", ";
-                obstacle_str += obs;
-            }
-
-            RCLCPP_INFO(node().get_logger(), "(BarrierFunctions) Initialized with the following obstacles for obstacle avoidance: %s", obstacle_str.c_str());
-        } 
-        else {
-            RCLCPP_WARN(node().get_logger(), "(BarrierFunctions) No agent obstacles provided.");
-        }
+        RCLCPP_INFO(node().get_logger(), "(BarrierFunctions) Obstacle vehicles: %s", obstacle_vehicles.empty() ? "none" : obstacle_vehicles.c_str());
     }
 }

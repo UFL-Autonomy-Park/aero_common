@@ -1,5 +1,0 @@
-/**:
-  ros__parameters:
-    # DualSense controllers
-    arm_button: 9
-    disarm_button: 8

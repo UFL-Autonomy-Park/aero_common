@@ -1,64 +1,40 @@
-"""Teleop for one vehicle from the lab PC: viz, RViz, px4_telemetry, joy, px4_teleop.
+"""Teleop from the lab PC: one controller for one or more vehicles.
 
-    ros2 launch minimal_startup_air teleop.launch.py namespace:=homebrew08
+    ros2 launch aero_bringup teleop.launch.py vehicles:=homebrew08
+    ros2 launch aero_bringup teleop.launch.py vehicles:=homebrew08,homebrew09 px4_interface:=here
 
-Replaces the per-vehicle <vehicle>_teleop.launch.py files (identical apart
-from the namespace).
+Starts the park viz and RViz, joy_node, joy_router (R1 switches the vehicle
+the controller flies), and aero_teleop for each vehicle, whose barrier
+functions treat the other vehicles as obstacles.
+
+px4_interface: where each vehicle's aero_px4_interface runs. 'onboard' (a
+Homebrew, which runs it on its Jetson): not started here. 'here': started
+here, for a vehicle that cannot run it on board (an Astro). Never both: two
+copies for one vehicle both stop relaying (README, "One relay per vehicle").
 """
-import os
-from ament_index_python.packages import get_package_share_directory
-from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch import LaunchContext, LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+from aero_bringup.launch_helpers import joystick_nodes, px4_interface_node, teleop_node, viz_nodes
 
-def generate_launch_description():
-    namespace = LaunchConfiguration('namespace')
-    telemetry_share = get_package_share_directory('px4_telemetry')
+
+def launch_setup(context: LaunchContext) -> list[Node]:
+    vehicles = [v for v in LaunchConfiguration('vehicles').perform(context).split(',') if v]
+    here = LaunchConfiguration('px4_interface').perform(context) == 'here'
+    nodes = viz_nodes() + joystick_nodes(vehicles)
+    for vehicle in vehicles:
+        nodes.append(teleop_node(vehicle, vehicles))
+        if here:
+            nodes.append(px4_interface_node(vehicle, sim=False))
+    return nodes
+
+
+def generate_launch_description() -> LaunchDescription:
     return LaunchDescription([
-        DeclareLaunchArgument('namespace', description="Vehicle's MAVROS namespace, e.g. homebrew08 or astro1"),
-        Node(
-            package='autonomy_park_viz',
-            executable='autonomy_park_viz_node',
-            name='autonomy_park_viz_node',
-            namespace='autonomy_park_viz',
-            parameters=[os.path.join(get_package_share_directory('autonomy_park_viz'), 'param', 'park_geometry.yaml')],
-            output='screen'
-        ),
-        Node(
-            package='rviz2',
-            executable='rviz2',
-            name='rviz2',
-            arguments=['-d', os.path.join(get_package_share_directory('autonomy_park_viz'), 'rviz', 'autonomy_park.rviz')]
-        ),
-        Node(
-            package='px4_telemetry',
-            executable='px4_telemetry_node',
-            name='px4_telemetry_node',
-            namespace=namespace,
-            parameters=[os.path.join(telemetry_share, 'param', 'park_coordinates.yaml'),
-                        os.path.join(telemetry_share, 'param', 'button_config.yaml')],
-            output='screen'
-        ),
-        Node(
-            package='joy',
-            executable='joy_node',
-            name='joy_node',
-            namespace=namespace,
-            parameters=[os.path.join(telemetry_share, 'param', 'joy_config.yaml')],
-            output='screen'
-        ),
-        Node(
-            package='px4_teleop',
-            executable='px4_teleop_node',
-            name='px4_teleop_node',
-            namespace=namespace,
-            parameters=[
-                os.path.join(get_package_share_directory('px4_teleop'), 'param', 'teleop_config.yaml'),
-                os.path.join(get_package_share_directory('px4_safety_lib'), 'param', 'safety_config.yaml'),
-                os.path.join(get_package_share_directory('px4_teleop'), 'param', 'sim_obstacles.yaml'),
-            ],
-            output='screen'
-        ),
+        DeclareLaunchArgument('vehicles', description='Comma-separated MAVROS namespaces, e.g. homebrew08,homebrew09'),
+        DeclareLaunchArgument('px4_interface', choices=['onboard', 'here'],
+                              description="Where each vehicle's aero_px4_interface runs"),
+        OpaqueFunction(function=launch_setup),
     ])

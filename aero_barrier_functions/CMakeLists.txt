@@ -8,6 +8,7 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(aero_parameters REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
 
@@ -20,6 +21,7 @@ add_library(
 ament_target_dependencies(
     ${PROJECT_NAME}
     rclcpp
+    aero_parameters
     geometry_msgs
     visualization_msgs
 )
@@ -55,13 +57,11 @@ ament_export_libraries(
     ${PROJECT_NAME}
 )
 
+ament_export_dependencies(rclcpp geometry_msgs visualization_msgs aero_parameters)
+
 ament_export_targets(
     export_${PROJECT_NAME}
 )
 
-install(
-    DIRECTORY param
-    DESTINATION share/${PROJECT_NAME}/
-)
 
 ament_package()

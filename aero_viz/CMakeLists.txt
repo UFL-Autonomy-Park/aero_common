@@ -6,9 +6,9 @@ if(NOT CMAKE_C_STANDARD)
   set(CMAKE_C_STANDARD 99)
 endif()
 
-# Default to C++14
+# Default to C++17
 if(NOT CMAKE_CXX_STANDARD)
-  set(CMAKE_CXX_STANDARD 14)
+  set(CMAKE_CXX_STANDARD 17)
 endif()
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -18,12 +18,10 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(aero_parameters REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
-find_package(tf2 REQUIRED)
-find_package(tf2_ros REQUIRED)
-find_package(tf2_geometry_msgs REQUIRED)
 
 add_executable(
     park_viz_node
@@ -35,12 +33,10 @@ add_executable(
 ament_target_dependencies(
     park_viz_node
     rclcpp
+    aero_parameters
     geometry_msgs
     std_msgs
     visualization_msgs
-    tf2
-    tf2_ros
-    tf2_geometry_msgs
 )
 
 target_include_directories(
@@ -54,15 +50,7 @@ install(
     DESTINATION lib/${PROJECT_NAME}
 )
 
-install(
-    DIRECTORY launch
-    DESTINATION share/${PROJECT_NAME}
-)
 
-install(
-  DIRECTORY param
-  DESTINATION share/${PROJECT_NAME}
-)
 
 install(
   DIRECTORY rviz

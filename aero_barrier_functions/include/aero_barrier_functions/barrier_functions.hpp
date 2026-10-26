@@ -1,8 +1,10 @@
 #ifndef AERO_BARRIER_FUNCTIONS_HPP
 #define AERO_BARRIER_FUNCTIONS_HPP
 
-#include <iostream>
 #include <functional>
+#include <sstream>
+#include <string>
+#include <vector>
 
 #include <rclcpp/rclcpp.hpp>
 
@@ -14,6 +16,8 @@
 #include <visualization_msgs/msg/marker.hpp>
 #include <visualization_msgs/msg/marker_array.hpp>
 #include <std_msgs/msg/color_rgba.hpp>
+
+#include <aero_parameters/aero_parameters.hpp>
 
 namespace aero_barrier_functions {
     class BarrierFunctions {

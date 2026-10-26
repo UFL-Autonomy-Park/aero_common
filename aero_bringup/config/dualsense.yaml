@@ -1,0 +1,29 @@
+# The white DualSense (PS5) controller (README, "Controller"). Numbers are
+# joy_node's, with the kernel's hid-playstation driver order.
+/**/joy:
+  ros__parameters:
+    deadzone: 0.25
+    autorepeat_rate: 20.0
+    coalesce_interval_ms: 50
+/**/px4_interface:
+  ros__parameters:
+    # Options: arm, or take off 2 m when armed
+    arm_button: 9
+    # Create: disarm on the ground, or Hold and land in the air
+    disarm_button: 8
+    # Cross: toggle OFFBOARD and Hold
+    offboard_button: 0
+/**/teleop:
+  ros__parameters:
+    # Right stick up/down: park x
+    x_axis: 4
+    # Right stick left/right: park y
+    y_axis: 3
+    # Left stick up/down: up
+    z_axis: 1
+    # Left stick left/right: yaw
+    yaw_axis: 0
+/**/joy_router:
+  ros__parameters:
+    # R1: fly the next vehicle (teleop.launch.py with several vehicles)
+    switch_vehicle_button: 5
