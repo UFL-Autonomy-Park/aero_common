@@ -5,8 +5,6 @@ px4_teleop provides a joystick-driven teleoperation interface for PX4 flight con
 
 A 'JoyHandler' interface is provided for interpretting joystick commands.
 
-The 'ExperimentRunner' interface provides a structure for autonomous experiments (e.g. leader-follower), triggered via ROS2 service calls defined in the 'swarm_interfaces' library.
-
 ---
 
 Dependencies
@@ -19,7 +17,6 @@ Dependencies
 | `tf2`, `tf2_ros`, `tf2_geometry_msgs` | Coordinate transforms |
 | `visualization_msgs` | RViz markers |
 | `px4_safety_lib` | Safety library |
-| `swarm_interfaces` | Custom swarm coordination messages |
 | `fleet_manager` | Fleet management node |
 
 ---
@@ -62,17 +59,13 @@ px4_teleop/
 
 | Topic | Type | Description |
 |---|---|---|
-| `/<agent>/autonomy_park/setpoint_velocity/cmd_vel` | `geometry_msgs/TwistStamped` | Agent command velocity, in the park frame. px4_telemetry rotates it into PX4's frame and relays it to `mavros/setpoint_velocity/cmd_vel`, so this node needs no park coordinates or `sim_mode` |
-| `/<agent>/prepare_experiment_response` | `swarm_interfaces/PrepareExperimentResponse` | Experiment handshake |
-| `/<agent>/initiate_takeoff_response` | `swarm_interfaces/InitiateTakeoffResponse` | Coordinated takeoff ACK |
-| `/<agent>/initiate_land_response` | `swarm_interfaces/InitiateLandResponse` | Coordinated land ACK |
+| `/<agent>/autonomy_park/setpoint_velocity/cmd_vel` | `geometry_msgs/TwistStamped` | Agent command velocity, in the park frame. px4_telemetry rotates it into PX4's frame and relays it to `mavros/setpoint_velocity/cmd_vel`, so this node needs no park coordinates |
 
 ### Subscribed
 
 | Topic | Type | Description |
 |---|---|---|
 | `/joy` | `sensor_msgs/Joy` | Xbox controller input |
-| `/connected_agents` | `swarm_interfaces/ConnectedAgents` | Swarm agent list |
 | `/active_agent` | `std_msgs/String` | Currently controlled agent |
 | `/<agent>/state` | `mavros_msgs/State` | FCU connection and mode |
 | `/<agent>/extended_state` | `mavros_msgs/ExtendedState` | Landed state |
