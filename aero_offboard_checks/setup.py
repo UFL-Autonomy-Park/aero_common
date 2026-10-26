@@ -14,7 +14,7 @@
 
 from setuptools import setup
 
-package_name = 'apark_safety'
+package_name = 'aero_offboard_checks'
 
 setup(
     name=package_name,
@@ -28,7 +28,7 @@ setup(
     zip_safe=True,
     maintainer='Max Gardenswartz',
     maintainer_email='mgardenswartz@ufl.edu',
-    description='Telemetry safety checks shared by the Autonomy Park flight nodes',
+    description='Modular checks for offboard programs (telemetry freshness, MAVROS link, RTK fix, battery, rangefinder, clock sync) to refuse to arm or to land on; pure Python, no ROS',
     license='Apache-2.0',
     extras_require={'test': ['pytest']},
 )

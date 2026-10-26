@@ -18,7 +18,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 
-from apark_safety import __version__
+from aero_offboard_checks import __version__
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 

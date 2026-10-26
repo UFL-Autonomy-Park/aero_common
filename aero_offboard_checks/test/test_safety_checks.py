@@ -16,7 +16,7 @@
 
 from enum import IntEnum
 
-from apark_safety.safety_checks import (BatteryCheck, Check, RangeCheck, RtkFixCheck,
+from aero_offboard_checks.safety_checks import (BatteryCheck, Check, RangeCheck, RtkFixCheck,
                                         SafetyMonitor, StalenessCheck, TimesyncCheck)
 import pytest
 

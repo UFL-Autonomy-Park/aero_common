@@ -17,8 +17,8 @@
 import math
 import os
 
-from apark_safety import system_stats
-from apark_safety.system_stats import (cpu_percent, find_jetson_gpu_load, read_cpu_mhz,
+from aero_offboard_checks import system_stats
+from aero_offboard_checks.system_stats import (cpu_percent, find_jetson_gpu_load, read_cpu_mhz,
                                        read_cpu_times, read_jetson_gpu_percent,
                                        read_max_temperature, read_memory, SystemStatsSampler)
 

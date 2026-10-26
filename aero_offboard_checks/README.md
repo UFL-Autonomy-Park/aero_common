@@ -1,4 +1,4 @@
-# apark_safety
+# aero_offboard_checks
 
 Telemetry safety checks shared by the Autonomy Park flight nodes:
 autonomy_test's `hover_test` and apark_rise_controller. Pure Python, no ROS

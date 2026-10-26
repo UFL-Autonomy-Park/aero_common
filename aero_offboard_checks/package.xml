@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>apark_safety</name>
+  <name>aero_offboard_checks</name>
   <version>0.1.0</version>
-  <description>Telemetry safety checks shared by the Autonomy Park flight nodes</description>
+  <description>Modular checks for offboard programs (telemetry freshness, MAVROS link, RTK fix, battery, rangefinder, clock sync) to refuse to arm or to land on; pure Python, no ROS</description>
   <maintainer email="mgardenswartz@ufl.edu">Max Gardenswartz</maintainer>
   <license>Apache-2.0</license>
 

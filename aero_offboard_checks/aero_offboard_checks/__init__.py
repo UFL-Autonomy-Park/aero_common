@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Telemetry safety checks shared by the Autonomy Park flight nodes (no ROS needed)."""
+"""Modular checks for offboard programs (telemetry freshness, MAVROS link, RTK fix, battery, rangefinder, clock sync) to refuse to arm or to land on; pure Python, no ROS."""
 
 # Keep in sync with package.xml, setup.py and CHANGELOG.md (test/test_version.py checks).
 __version__ = '0.1.0'

@@ -1,7 +1,7 @@
 # Changelog
 
 The newest version is first. The version here, in `package.xml`, `setup.py`
-and `apark_safety/__init__.py` must match (`test/test_version.py`).
+and `aero_offboard_checks/__init__.py` must match (`test/test_version.py`).
 
 ## 0.1.0
 
