@@ -6,63 +6,35 @@ using namespace std::chrono_literals;
 
 //MAVLink GPS_GLOBAL_ORIGIN message id, requested with MAV_CMD_REQUEST_MESSAGE
 static constexpr float GPS_GLOBAL_ORIGIN_MSG_ID = 49.0f;
-//PX4's CONSTANTS_RADIUS_OF_EARTH (src/lib/geo/geo.h), used by its local projection
-static constexpr double PX4_EARTH_RADIUS_M = 6371000.0;
-
-void px4_reproject(double ref_lat, double ref_lon, double north, double east, double &lat, double &lon) {
-    const double ref_lat_rad = ref_lat * M_PI / 180.0;
-    const double ref_lon_rad = ref_lon * M_PI / 180.0;
-    const double x_rad = north / PX4_EARTH_RADIUS_M;
-    const double y_rad = east / PX4_EARTH_RADIUS_M;
-    const double c = sqrt(x_rad * x_rad + y_rad * y_rad);
-    //At the origin itself the formula below divides by zero
-    if (c == 0.0) {
-        lat = ref_lat;
-        lon = ref_lon;
-        return;
-    }
-    const double sin_c = sin(c);
-    const double cos_c = cos(c);
-    const double lat_rad = asin(cos_c * sin(ref_lat_rad) + (x_rad * sin_c * cos(ref_lat_rad)) / c);
-    const double lon_rad = ref_lon_rad + atan2(y_rad * sin_c, c * cos(ref_lat_rad) * cos_c - x_rad * sin(ref_lat_rad) * sin_c);
-    lat = lat_rad * 180.0 / M_PI;
-    lon = lon_rad * 180.0 / M_PI;
-}
-
 PX4Interface::PX4Interface() : Node("px4_interface"), have_ekf_origin_(false), ekf_origin_lat_(0.0), ekf_origin_lon_(0.0), ekf_origin_alt_(0.0), landing_requested_(false), alt_init_(false), pose_init_(false), relay_blocked_(false) {
     RCLCPP_INFO(this->get_logger(), "Initializing PX4 interface");
 
     //Get my namespace (remove the slash with substr)
     px4_id_ = std::string(this->get_namespace()).substr(1);
 
-    //Park frame (park_coordinates.yaml). No defaults: a missing parameter
-    //stops the node here, naming the parameter
-    const double origin_lat = this->declare_parameter<double>("origin_lat");
-    const double origin_lon = this->declare_parameter<double>("origin_lon");
-    const double origin_rotation_deg = this->declare_parameter<double>("origin_rotation_deg");
-    origin_ground_height_ = this->declare_parameter<double>("origin_ground_height");
-    park_origin_.Reset(origin_lat, origin_lon, 0.0);
-    rotation_rad_ = origin_rotation_deg * M_PI / 180.0;
-    q_enu_to_park_.setRPY(0, 0, rotation_rad_);
-    q_park_to_enu_.setRPY(0, 0, -rotation_rad_);
+    //Parameters (aero_bringup/config). None has a default, and a parameter
+    //this node does not know stops it too (aero_parameters)
+    const double origin_lat_deg = aero_parameters::require<double>(*this, "origin_lat_deg");
+    const double origin_lon_deg = aero_parameters::require<double>(*this, "origin_lon_deg");
+    const double origin_rotation_deg = aero_parameters::require<double>(*this, "origin_rotation_deg");
+    const double origin_ground_height_m = aero_parameters::require<double>(*this, "origin_ground_height_m");
+    buttons_.arm.button = aero_parameters::require<int>(*this, "arm_button");
+    buttons_.disarm.button = aero_parameters::require<int>(*this, "disarm_button");
+    buttons_.offboard.button = aero_parameters::require<int>(*this, "offboard_button");
+    //Relay park-frame setpoints to MAVROS, and act on joystick buttons. False
+    //only for a view-only copy (aero_bringup's watch.launch.py), which must
+    //never command the vehicle
+    relay_setpoints_ = aero_parameters::require<bool>(*this, "relay_setpoints");
+    aero_parameters::reject_undeclared(*this);
+
+    park_frame_ = std::make_unique<const aero_px4_interface::ParkFrame>(origin_lat_deg, origin_lon_deg, origin_rotation_deg, origin_ground_height_m);
+    q_enu_to_park_.setRPY(0, 0, park_frame_->rotation_rad());
+    q_park_to_enu_.setRPY(0, 0, -park_frame_->rotation_rad());
     RCLCPP_INFO(this->get_logger(), "Park origin %.9f, %.9f; +x %.5f deg clockwise from east; ground at %.3f m (WGS-84 ellipsoidal)",
-                origin_lat, origin_lon, origin_rotation_deg, origin_ground_height_);
-
-    //Joy button config
-    this->declare_parameter("arm_button", -1);
-    this->declare_parameter("disarm_button", -1);
-    this->get_parameter("arm_button", buttons_.arm.button);
-    this->get_parameter("disarm_button", buttons_.disarm.button);
-
-    RCLCPP_INFO(this->get_logger(), "Loaded joy parameters:\nArm: %d, Disarm: %d", buttons_.arm.button, buttons_.disarm.button);
-
-    //Relay park-frame setpoints to MAVROS. False only for a second, view-only
-    //copy of this node (minimal_startup_air's watch_all), which must never
-    //command the vehicle
-    this->declare_parameter("relay_setpoints", true);
-    this->get_parameter("relay_setpoints", relay_setpoints_);
+                origin_lat_deg, origin_lon_deg, origin_rotation_deg, origin_ground_height_m);
+    RCLCPP_INFO(this->get_logger(), "Joystick buttons: arm %d, disarm %d, offboard %d", buttons_.arm.button, buttons_.disarm.button, buttons_.offboard.button);
     if (!relay_setpoints_) {
-        RCLCPP_WARN(this->get_logger(), "relay_setpoints is false: not relaying setpoints to MAVROS (view only).");
+        RCLCPP_WARN(this->get_logger(), "relay_setpoints is false: not relaying setpoints to MAVROS or acting on the joystick (view only).");
     }
 
     //Autonomy park tf broadcaster
@@ -113,8 +85,6 @@ PX4Interface::PX4Interface() : Node("px4_interface"), have_ekf_origin_(false), e
         RCLCPP_INFO(this->get_logger(), "TOL service not available, waiting again...");
     }
 
-    joy_sub_ = this->create_subscription<sensor_msgs::msg::Joy>("joy", 10, std::bind(&PX4Interface::joy_callback, this, _1));
-
     //Set mavros QOS to keep last
     auto sub_qos = rclcpp::QoS(rclcpp::KeepLast(1), rmw_qos_profile_default);
     sub_qos.best_effort();
@@ -137,12 +107,13 @@ PX4Interface::PX4Interface() : Node("px4_interface"), have_ekf_origin_(false), e
     ekf_origin_sub_ = this->create_subscription<geographic_msgs::msg::GeoPointStamped>("mavros/global_position/gp_origin", rclcpp::QoS(1).reliable().transient_local(), std::bind(&PX4Interface::ekf_origin_callback, this, _1));
     ekf_origin_request_timer_ = this->create_wall_timer(1s, std::bind(&PX4Interface::request_ekf_origin, this));
 
-    //Setpoint relay. Each command is rotated and republished as soon as it
+    //Joystick buttons and setpoint relay. Each command is rotated and republished as soon as it
     //arrives, with its stamp kept, and nothing is sent on a timer: when a
     //commander stops publishing, the setpoints to PX4 stop too, so PX4's
     //offboard-loss failsafe and the commanders' hands-off logic still see it.
     //Best-effort subscriptions accept reliable and best-effort publishers
     if (relay_setpoints_) {
+        joy_sub_ = this->create_subscription<sensor_msgs::msg::Joy>("joy", 10, std::bind(&PX4Interface::joy_callback, this, _1));
         cmd_vel_publisher_ = this->create_publisher<geometry_msgs::msg::TwistStamped>("mavros/setpoint_velocity/cmd_vel", 10);
         setpoint_raw_publisher_ = this->create_publisher<mavros_msgs::msg::PositionTarget>("mavros/setpoint_raw/local", rclcpp::SensorDataQoS());
         park_cmd_vel_sub_ = this->create_subscription<geometry_msgs::msg::TwistStamped>("autonomy_park/setpoint_velocity/cmd_vel", rclcpp::SensorDataQoS(), std::bind(&PX4Interface::park_cmd_vel_callback, this, _1));
@@ -330,11 +301,9 @@ void PX4Interface::ekf_origin_callback(const geographic_msgs::msg::GeoPointStamp
     have_ekf_origin_ = true;
 }
 
-//Park pose from PX4's local position. That position is floats, unlike
-//global_position/global's lat/lon, which MAVLink rounds to 1e-7 degrees
-//(about 1 cm). It is measured from PX4's EKF origin on a sphere
-//(px4_reproject), so it goes back to latitude and longitude first, and then
-//onto the park's ellipsoidal tangent plane. That recovers PX4's estimate of
+//Park pose from PX4's local position (ParkFrame::px4_local_to_park). That
+//position is floats, unlike global_position/global's lat/lon, which MAVLink
+//rounds to 1e-7 degrees (about 1 cm). This recovers PX4's estimate of
 //latitude and longitude unrounded, except for the origin's own 1e-7 degree
 //rounding in GPS_GLOBAL_ORIGIN: a constant offset of at most 0.6 cm
 void PX4Interface::local_pose_callback(const geometry_msgs::msg::PoseStamped::SharedPtr msg) {
@@ -344,16 +313,9 @@ void PX4Interface::local_pose_callback(const geometry_msgs::msg::PoseStamped::Sh
     }
 
     //MAVROS's local position is ENU: x east, y north, z up
-    double lat, lon, east, north, up;
-    px4_reproject(ekf_origin_lat_, ekf_origin_lon_, msg->pose.position.y, msg->pose.position.x, lat, lon);
-    park_origin_.Forward(lat, lon, 0.0, east, north, up);
-    px4_to_park(east, north, apark_pose_.pose.position.x, apark_pose_.pose.position.y);
-
-    //Height above the ground at the park origin. PX4's local z is measured
-    //from the EKF origin's altitude, which is whatever the GNSS read when the
-    //EKF started (before any RTK fix); adding it back makes z the same on
-    //every boot
-    apark_pose_.pose.position.z = ekf_origin_alt_ + msg->pose.position.z - origin_ground_height_;
+    park_frame_->px4_local_to_park(ekf_origin_lat_, ekf_origin_lon_, ekf_origin_alt_,
+                                   msg->pose.position.x, msg->pose.position.y, msg->pose.position.z,
+                                   apark_pose_.pose.position.x, apark_pose_.pose.position.y, apark_pose_.pose.position.z);
 
     tf2::Quaternion q_enu, q_apark;
     tf2::fromMsg(msg->pose.orientation, q_enu);
@@ -380,25 +342,15 @@ void PX4Interface::local_pose_callback(const geometry_msgs::msg::PoseStamped::Sh
     if (!pose_init_) pose_init_ = true;
 }
 
-void PX4Interface::px4_to_park(double x, double y, double &x_out, double &y_out) const {
-    x_out = cos(rotation_rad_)*x - sin(rotation_rad_)*y;
-    y_out = sin(rotation_rad_)*x + cos(rotation_rad_)*y;
-}
-
-void PX4Interface::park_to_px4(double x, double y, double &x_out, double &y_out) const {
-    x_out = cos(rotation_rad_)*x + sin(rotation_rad_)*y;
-    y_out = -sin(rotation_rad_)*x + cos(rotation_rad_)*y;
-}
-
 //Rotate MAVROS's local ENU velocity into the park frame, like the pose
 void PX4Interface::velocity_callback(const geometry_msgs::msg::TwistStamped::SharedPtr msg) {
     auto twist = geometry_msgs::msg::TwistStamped();
     //Keep PX4's sample time, as for the pose
     twist.header.stamp = msg->header.stamp;
     twist.header.frame_id = "autonomy_park";
-    px4_to_park(msg->twist.linear.x, msg->twist.linear.y, twist.twist.linear.x, twist.twist.linear.y);
+    park_frame_->enu_to_park(msg->twist.linear.x, msg->twist.linear.y, twist.twist.linear.x, twist.twist.linear.y);
     twist.twist.linear.z = msg->twist.linear.z;
-    px4_to_park(msg->twist.angular.x, msg->twist.angular.y, twist.twist.angular.x, twist.twist.angular.y);
+    park_frame_->enu_to_park(msg->twist.angular.x, msg->twist.angular.y, twist.twist.angular.x, twist.twist.angular.y);
     twist.twist.angular.z = msg->twist.angular.z;
     apark_twist_publisher_->publish(twist);
 }
@@ -419,8 +371,8 @@ void PX4Interface::park_cmd_vel_callback(const geometry_msgs::msg::TwistStamped:
         return;
     }
     auto cmd = *msg;
-    park_to_px4(msg->twist.linear.x, msg->twist.linear.y, cmd.twist.linear.x, cmd.twist.linear.y);
-    park_to_px4(msg->twist.angular.x, msg->twist.angular.y, cmd.twist.angular.x, cmd.twist.angular.y);
+    park_frame_->park_to_enu(msg->twist.linear.x, msg->twist.linear.y, cmd.twist.linear.x, cmd.twist.linear.y);
+    park_frame_->park_to_enu(msg->twist.angular.x, msg->twist.angular.y, cmd.twist.angular.x, cmd.twist.angular.y);
     cmd_vel_publisher_->publish(cmd);
 }
 
@@ -444,11 +396,11 @@ void PX4Interface::park_setpoint_raw_callback(const mavros_msgs::msg::PositionTa
         return;
     }
     auto sp = *msg;
-    park_to_px4(msg->velocity.x, msg->velocity.y, sp.velocity.x, sp.velocity.y);
-    park_to_px4(msg->acceleration_or_force.x, msg->acceleration_or_force.y, sp.acceleration_or_force.x, sp.acceleration_or_force.y);
+    park_frame_->park_to_enu(msg->velocity.x, msg->velocity.y, sp.velocity.x, sp.velocity.y);
+    park_frame_->park_to_enu(msg->acceleration_or_force.x, msg->acceleration_or_force.y, sp.acceleration_or_force.x, sp.acceleration_or_force.y);
     //Park yaw = ENU yaw + origin_rotation_deg (see local_pose_callback). PX4
     //ignores the value when IGNORE_YAW is set
-    sp.yaw = std::remainder(msg->yaw - rotation_rad_, 2.0*M_PI);
+    sp.yaw = std::remainder(msg->yaw - park_frame_->rotation_rad(), 2.0*M_PI);
     setpoint_raw_publisher_->publish(sp);
 }
 
@@ -571,11 +523,8 @@ double PX4Interface::quat_to_yaw(geometry_msgs::msg::Quaternion quat) {
 //orientation. The altitude is the current AMSL altitude: the takeoff and
 //landing commands set their own
 geographic_msgs::msg::GeoPose PX4Interface::apark_to_global(const geometry_msgs::msg::Pose &apark_pose) {
-    double east, north, height;
-    park_to_px4(apark_pose.position.x, apark_pose.position.y, east, north);
-
     geographic_msgs::msg::GeoPose global_pose;
-    park_origin_.Reverse(east, north, 0.0, global_pose.position.latitude, global_pose.position.longitude, height);
+    park_frame_->park_to_lat_lon(apark_pose.position.x, apark_pose.position.y, global_pose.position.latitude, global_pose.position.longitude);
     global_pose.position.altitude = altitude_amsl_;
 
     tf2::Quaternion q_apark, q_enu;

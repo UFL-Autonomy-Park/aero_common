@@ -9,7 +9,9 @@
 #include <tf2_ros/transform_broadcaster.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
-#include <GeographicLib/LocalCartesian.hpp>
+#include <aero_parameters/aero_parameters.hpp>
+
+#include "park_frame.hpp"
 
 //Message types
 #include <geometry_msgs/msg/pose_stamped.hpp>
@@ -69,12 +71,8 @@ private:
 
     std::string px4_id_;
 
-    //Park frame (park_coordinates.yaml): the WGS-84 ellipsoid's tangent
-    //plane at the park origin, +x origin_rotation_deg clockwise from east;
-    //z measured from origin_ground_height
-    GeographicLib::LocalCartesian park_origin_;
-    double rotation_rad_;
-    double origin_ground_height_;
+    //Park frame (aero_bringup/config/park_frame.yaml)
+    std::unique_ptr<const aero_px4_interface::ParkFrame> park_frame_;
     tf2::Quaternion q_enu_to_park_, q_park_to_enu_;
 
     //PX4's EKF origin (mavros/global_position/gp_origin): the point PX4's
@@ -144,11 +142,6 @@ private:
     void check_setpoint_source(const rclcpp::MessageInfo &info, const rclcpp::PublisherBase &own, const char *topic);
     void request_ekf_origin();
 
-    //Rotate a horizontal vector between the park frame and PX4's local ENU
-    //frame (by origin_rotation_deg)
-    void park_to_px4(double x, double y, double &x_out, double &y_out) const;
-    void px4_to_park(double x, double y, double &x_out, double &y_out) const;
-
     int get_button(const sensor_msgs::msg::Joy::SharedPtr &joy_msg, const Button &button);
     void send_arming_request(bool arm);
     void send_tol_request(bool takeoff);
@@ -166,11 +159,5 @@ private:
 public:
     PX4Interface();
 };
-
-//PX4's local position (north, east, in meters from its EKF origin) back to
-//latitude and longitude: the inverse of PX4's MapProjection::project, a
-//spherical azimuthal equidistant projection (PX4 src/lib/geo/geo.cpp,
-//MapProjection::reproject, v1.16.2)
-void px4_reproject(double ref_lat, double ref_lon, double north, double east, double &lat, double &lon);
 
 #endif
