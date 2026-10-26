@@ -21,7 +21,6 @@ It resembles a flight stack, with safety, telemetry logging, teleoperation, and 
    | px4_safety_lib | Potential field based safety library for perimeter and obstacle avoidance. |
    | px4_telemetry | Handles telemetry data and frame transformations from ENU to Autonomy Park. |
    | px4_teleop | Teleoperation node. |
-   | swarm_interfaces | Library with msgs + srvs used for experiments. |
 
 ## Note on Submodules
 

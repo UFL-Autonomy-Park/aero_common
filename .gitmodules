@@ -13,6 +13,3 @@
 [submodule "minimal_startup_air"]
 	path = minimal_startup_air
 	url = https://github.com/UFL-Autonomy-Park/minimal_startup_air.git
-[submodule "swarm_interfaces"]
-	path = swarm_interfaces
-	url = https://github.com/Jordan-Insinger/swarm_interfaces.git
