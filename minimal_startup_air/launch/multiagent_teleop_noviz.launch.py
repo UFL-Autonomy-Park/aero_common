@@ -16,7 +16,7 @@ def generate_launch_description():
             parameters=[
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates.yaml'),
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'button_config.yaml'),
-                {'sim_mode': True},
+                os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates_sim.yaml'),
             ],
             output='screen'
         ),
@@ -42,7 +42,7 @@ def generate_launch_description():
             parameters=[
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates.yaml'),
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'button_config.yaml'),
-                {'sim_mode': True},
+                os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates_sim.yaml'),
             ],
             output='screen'
         ),
@@ -69,7 +69,7 @@ def generate_launch_description():
             parameters=[
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates.yaml'),
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'button_config.yaml'),
-                {'sim_mode': True},
+                os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates_sim.yaml'),
             ],
             output='screen'
         ),

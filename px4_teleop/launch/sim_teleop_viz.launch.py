@@ -36,8 +36,7 @@ def generate_launch_description():
             parameters=[
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates.yaml'),
                 os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'button_config.yaml'),
-                # Gazebo SITL: PX4's frame is already park-aligned (px4_telemetry README)
-                {'sim_mode': True}
+                os.path.join(get_package_share_directory('px4_telemetry'), 'param', 'park_coordinates_sim.yaml')
             ],
             output='screen'
         ),
