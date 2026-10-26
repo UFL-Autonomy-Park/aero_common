@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "park_viz.hpp"
 
 int main(int argc, char ** argv) {

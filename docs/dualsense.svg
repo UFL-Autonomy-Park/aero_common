@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" font-family="Helvetica, Arial, sans-serif">
+  <title>White DualSense controller mapping for aero_teleop and aero_px4_interface</title>
+  <rect x="0" y="0" width="1000" height="600" rx="16" fill="#f6f8fa" stroke="#d0d7de"/>
+
+  <!-- R1 and L1 -->
+  <path d="M 268,178 C 290,150 345,140 382,146 L 380,166 C 340,162 300,170 280,190 Z" fill="#e6e8eb" stroke="#8c959f" stroke-width="2"/>
+  <path d="M 732,178 C 710,150 655,140 618,146 L 620,166 C 660,162 700,170 720,190 Z" fill="#e6e8eb" stroke="#8c959f" stroke-width="2"/>
+  <text x="300" y="168" font-size="13" fill="#57606a" text-anchor="middle">L1</text>
+  <text x="700" y="168" font-size="13" fill="#57606a" text-anchor="middle">R1</text>
+
+  <!-- Body -->
+  <path d="M 350,170 C 420,155 580,155 650,170 C 720,180 765,210 780,270 C 800,340 820,430 810,480 C 802,515 760,525 735,500 C 710,475 680,420 650,395 C 600,380 400,380 350,395 C 320,420 290,475 265,500 C 240,525 198,515 190,480 C 180,430 200,340 220,270 C 235,210 280,180 350,170 Z"
+        fill="#ffffff" stroke="#8c959f" stroke-width="3"/>
+  <!-- Black centre -->
+  <path d="M 395,265 C 430,255 570,255 605,265 L 625,385 C 560,372 440,372 375,385 Z" fill="#24292f"/>
+  <!-- Touchpad -->
+  <rect x="405" y="178" width="190" height="95" rx="14" fill="#ffffff" stroke="#8c959f" stroke-width="2"/>
+  <text x="500" y="231" font-size="13" fill="#8c959f" text-anchor="middle">touchpad</text>
+
+  <!-- Create and Options -->
+  <rect x="372" y="192" width="12" height="26" rx="6" fill="#57606a"/>
+  <rect x="616" y="192" width="12" height="26" rx="6" fill="#57606a"/>
+  <!-- PS button -->
+  <circle cx="500" cy="350" r="12" fill="#57606a"/>
+
+  <!-- D-pad -->
+  <g fill="#d0d7de" stroke="#8c959f" stroke-width="1.5">
+    <rect x="290" y="232" width="20" height="26" rx="4"/>
+    <rect x="290" y="282" width="20" height="26" rx="4"/>
+    <rect x="262" y="260" width="26" height="20" rx="4"/>
+    <rect x="312" y="260" width="26" height="20" rx="4"/>
+  </g>
+
+  <!-- Face buttons -->
+  <g stroke="#8c959f" stroke-width="2" fill="#ffffff">
+    <circle cx="700" cy="235" r="17"/>
+    <circle cx="735" cy="270" r="17"/>
+    <circle cx="700" cy="305" r="17"/>
+    <circle cx="665" cy="270" r="17"/>
+  </g>
+  <g fill="none" stroke="#57606a" stroke-width="2">
+    <path d="M 700,226 L 708,241 L 692,241 Z"/>
+    <circle cx="735" cy="270" r="7"/>
+    <path d="M 694,299 L 706,311 M 706,299 L 694,311"/>
+    <rect x="659" y="264" width="12" height="12"/>
+  </g>
+
+  <!-- Sticks -->
+  <circle cx="405" cy="340" r="36" fill="#24292f" stroke="#57606a" stroke-width="3"/>
+  <circle cx="405" cy="340" r="24" fill="#3d444d"/>
+  <circle cx="595" cy="340" r="36" fill="#24292f" stroke="#57606a" stroke-width="3"/>
+  <circle cx="595" cy="340" r="24" fill="#3d444d"/>
+
+  <!-- Callouts -->
+  <g stroke="#cf222e" stroke-width="2" fill="none">
+    <path d="M 378,192 L 378,110 L 210,110"/>
+    <path d="M 622,192 L 622,110 L 790,110"/>
+    <path d="M 690,150 L 790,60"/>
+    <path d="M 712,316 L 830,316"/>
+    <path d="M 405,376 L 405,540 L 230,540"/>
+    <path d="M 595,376 L 595,540 L 770,540"/>
+  </g>
+  <g fill="#cf222e">
+    <circle cx="378" cy="192" r="4"/><circle cx="622" cy="192" r="4"/><circle cx="690" cy="150" r="4"/>
+    <circle cx="712" cy="316" r="4"/><circle cx="405" cy="376" r="4"/><circle cx="595" cy="376" r="4"/>
+  </g>
+
+  <g font-size="17" fill="#1f2328">
+    <text x="30" y="104" font-weight="bold">Create (button 8)</text>
+    <text x="30" y="126">Disarm on the ground;</text>
+    <text x="30" y="146">in the air: Hold, then land</text>
+
+    <text x="800" y="104" font-weight="bold">Options (button 9)</text>
+    <text x="800" y="126">Arm; when armed,</text>
+    <text x="800" y="146">take off 2 m</text>
+
+    <text x="800" y="44" font-weight="bold">R1 (button 5)</text>
+    <text x="800" y="64">Fly the next vehicle</text>
+
+    <text x="840" y="300" font-weight="bold">Cross (button 0)</text>
+    <text x="840" y="322">OFFBOARD ⇄ Hold</text>
+
+    <text x="30" y="520" font-weight="bold">Left stick</text>
+    <text x="30" y="542">Up / down: climb, descend (axis 1)</text>
+    <text x="30" y="564">Left / right: yaw (axis 0)</text>
+
+    <text x="780" y="520" font-weight="bold">Right stick</text>
+    <text x="780" y="542">Up / down: park x (axis 4)</text>
+    <text x="780" y="564">Left / right: park y (axis 3)</text>
+  </g>
+</svg>

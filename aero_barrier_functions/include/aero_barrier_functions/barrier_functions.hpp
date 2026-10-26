@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #ifndef AERO_BARRIER_FUNCTIONS_HPP
 #define AERO_BARRIER_FUNCTIONS_HPP
 

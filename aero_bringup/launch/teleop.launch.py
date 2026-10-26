@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Teleop from the lab PC: one controller for one or more vehicles.
 
     ros2 launch aero_bringup teleop.launch.py vehicles:=homebrew08

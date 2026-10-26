@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include <aero_barrier_functions/barrier_functions.hpp>
 
 using namespace std::chrono_literals;

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Watch every real vehicle in RViz from the lab PC.
 
     ros2 launch aero_bringup watch.launch.py discovery_s:=3.0

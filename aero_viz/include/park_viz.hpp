@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #ifndef AERO_VIZ_PARK_VIZ_HPP
 #define AERO_VIZ_PARK_VIZ_HPP
 

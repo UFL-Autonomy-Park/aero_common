@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """The park's net in RViz, to watch a flight from the lab PC.
 
     ros2 launch aero_bringup viz.launch.py

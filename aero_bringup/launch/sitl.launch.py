@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """The Gazebo SITL vehicle's stack (homebrew_sim_0, from autonomy_park_sitl).
 
     ros2 launch aero_bringup sitl.launch.py teleop:=false

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Node definitions shared by aero_bringup's launch files.
 
 Every parameter comes from a file in aero_bringup/config (or, where it is

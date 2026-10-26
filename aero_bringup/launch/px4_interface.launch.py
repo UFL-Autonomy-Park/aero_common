@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """aero_px4_interface for one vehicle.
 
     ros2 launch aero_bringup px4_interface.launch.py vehicle:=homebrew08
