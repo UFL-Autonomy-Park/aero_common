@@ -16,6 +16,18 @@
     origin_rotation_deg: 33.83072
     # Required, and measured, not looked up: aero_px4_interface refuses to
     # start without it. The WGS-84 ellipsoidal height (as MAVROS reports it)
-    # of the ground at the park origin. Measure it with the vehicle (README,
-    # "Measuring origin_ground_height_m") and add it here as
-    # origin_ground_height_m: <meters>
+    # of the ground at the park origin (README, "Measuring
+    # origin_ground_height_m"). Measure again after changing the GPS module or
+    # the NTRIP mountpoint.
+    #
+    # Measured 2026-10-27 with homebrew08 on the ground at the origin, level,
+    # RTK fixed (fix type 6):
+    #   reading: mavros/global_position/global altitude, 0.57-0.68 m (skewed
+    #     high), typical 0.63 m
+    #   h: height of PX4's body origin above the ground = antenna height above
+    #     the ground (0.400 m) + EKF2_GPS_POS_Z (-0.217 m: the antenna is
+    #     0.217 m above the body origin; Z points down) = 0.183 m
+    #   origin_ground_height_m = reading - h = 0.63 - 0.183 = 0.447 m
+    # Check: at the origin on the ground, autonomy_park/pose z reads about
+    # 0.18 m (h).
+    origin_ground_height_m: 0.447
