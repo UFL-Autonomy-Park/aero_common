@@ -2,17 +2,16 @@
 
 The ROS 2 stack the UF Autonomy Park's quadcopters fly with: the Freefly
 Astros and the custom-built Homebrews, through PX4 and MAVROS. It converts
-PX4's position into the park's frame, relays park-frame commands back to
-PX4, flies the vehicles by joystick through barrier functions, draws the
-park in RViz, and offers checks any offboard program can use. Your
+PX4's position and velocity into the park's frame, relays park-frame commands back to
+PX4's global frame, flies the vehicles by joystick with "safety" given by artificial potential functions. It also draw the park in RViz, and offers checks any offboard program can use. Your
 experiment's code (an offboard program) runs next to it.
 
 <img alt="Trajectory tracking" src="docs/trajectory_tracking.gif">
 
-ROS 2 Humble, Ubuntu 22.04. On a Homebrew's Jetson it runs in
-[homebrew_docker](https://github.com/UFL-Autonomy-Park/homebrew_docker),
-which starts `aero_px4_interface` at boot; Gazebo SITL is
-[autonomy_park_sitl](https://github.com/UFL-Autonomy-Park/autonomy_park_sitl).
+ROS 2 Humble, Ubuntu 22.04. On a Homebrew's Jetson, it runs automatically as a part of
+[homebrew_docker](https://github.com/UFL-Autonomy-Park/homebrew_docker). Use the Gazebo SITL
+[autonomy_park_sitl](https://github.com/UFL-Autonomy-Park/autonomy_park_sitl) to test this with your code in simulation before deploying on a real quadcopter!
+Freefly Astros needed this running on the ground station since running code on-board is cumbersome and untested.
 
 ## Packages
 
