@@ -1,0 +1,10 @@
+# Gazebo SITL's park frame: park_frame.yaml, loaded first, plus this.
+# The autonomy_park world's elevation, 29.2059 m, is the negative of the EGM96
+# geoid height at the origin (GeoidEval -n egm96-5 29.628147 -82.360333 gives
+# -29.2059), so the simulated ground's WGS-84 ellipsoidal height, as MAVROS
+# reports it, is 0. The origin and rotation are the vehicle's: the world
+# rotates the park, not Gazebo's frame (autonomy_park_sitl,
+# px4-additions/worlds/autonomy_park.sdf).
+/**:
+  ros__parameters:
+    origin_ground_height_m: 0.0

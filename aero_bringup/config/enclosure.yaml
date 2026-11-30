@@ -1,0 +1,14 @@
+# The box vehicles must stay in, in the park frame (z: height above the
+# ground at the park origin). Used by aero_teleop's barrier functions and by
+# offboard programs (autonomy_park_sitl's apark_rise_controller). The net is
+# 120 x 60 ft (x -36.576 to 36.576, y -9.144 to 9.144) and 5.0 m high;
+# this box is inside it, and 4.0 m is a conservative ceiling below the net.
+/**:
+  ros__parameters:
+    enclosure:
+      min_x_m: -33.0
+      max_x_m: 31.0
+      min_y_m: -6.0
+      max_y_m: 6.0
+      min_z_m: -1000.0
+      max_z_m: 4.0

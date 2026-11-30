@@ -1,0 +1,8 @@
+# The net's posts, for aero_viz, in the park frame: 120 x 60 ft, 5.0 m high.
+# The first six run along -y from the shed end (-x), the last six back along
+# +y; the first and last (both at the shed end) are drawn red.
+/**:
+  ros__parameters:
+    post_x_m: [-36.576, -21.9456, -7.3152, 7.3152, 21.9456, 36.576, 36.576, 21.9456, 7.3152, -7.3152, -21.9456, -36.576]
+    post_y_m: [-9.144, -9.144, -9.144, -9.144, -9.144, -9.144, 9.144, 9.144, 9.144, 9.144, 9.144, 9.144]
+    net_height_m: 5.0
